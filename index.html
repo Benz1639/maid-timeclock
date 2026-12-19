@@ -281,18 +281,22 @@ function handleFrame(det){
   }
   if(state==='blink'){
     blink.frames++;
-    if(DEBUG) $('sub').textContent = 'EAR ' + ear.toFixed(3) + ' / ลืมตา ' + blink.base.toFixed(3) + ' / ต่ำสุด ' + (blink.min=Math.min(blink.min||9,ear)).toFixed(3);
-    if(!blink.closed){
-      // ค่าตอนลืมตา: ตามค่าสูงสุด (ปรับให้ลดลงช้า ๆ)
-      if(ear > blink.base) blink.base = blink.base*0.5 + ear*0.5;
-      else blink.base = blink.base*0.98 + ear*0.02;
-      // ตาหรี่ลง >= 20% จากตอนลืมตา = หลับตา (กล้องมือถือจับเฟรมได้ช้า จึงตั้งไม่เข้มเกินไป)
-      if(blink.frames > 2 && ear < blink.base*0.80) blink.closed = true;
-    }else if(ear > blink.base*0.88){
-      // ลืมตากลับมาแล้ว = กระพริบครบ
-      doScan();
-      return;
+    // ค่าตอนลืมตา = ค่าสูงช่วงบน (75%) ของ 20 เฟรมล่าสุด — ทดสอบกับคลิปจริงบน iPhone:
+    // หลับตาแล้วค่าลดแค่ ~8-10% จึงจับที่ลดลง >= 6% อย่างน้อย 2 ใน 3 เฟรม แล้วลืมตากลับ
+    const H = blink.hist || (blink.hist = []);
+    let base = ear;
+    if(H.length >= 4){ const s = H.slice(-20).sort((x,y)=>x-y); base = s[Math.floor(s.length*0.75)]; }
+    if(DEBUG) $('sub').textContent = 'EAR ' + ear.toFixed(3) + ' / ลืมตา ' + base.toFixed(3) + ' / ต่ำสุด ' + (blink.min=Math.min(blink.min||9,ear)).toFixed(3) + (blink.closed?' / หลับ':'');
+    if(H.length >= 4){
+      if(!blink.closed){
+        blink.flags = (blink.flags || []).concat(ear < base*0.94).slice(-3);
+        if(blink.flags.filter(Boolean).length >= 2) blink.closed = true;
+      }else if(ear > base*0.97){
+        doScan();   // ลืมตากลับมาแล้ว = กระพริบครบ
+        return;
+      }
     }
+    H.push(ear); if(H.length > 40) H.shift();
     if(now - blink.start > BLINK_TIMEOUT_MS){
       $('msg').textContent = 'ยังไม่เห็นการกระพริบตา';
       if(!DEBUG) $('sub').textContent = 'ลองใหม่: หลับตาสนิทครึ่งวินาที แล้วลืมตา';
