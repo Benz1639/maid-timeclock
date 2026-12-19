@@ -223,6 +223,15 @@ $('startBtn').onclick = async ()=>{
     return;
   }
   keepAwake();
+  // อุ่นเครื่องโมเดลจำหน้า: iPhone ต้องเตรียมครั้งแรกนาน ~15-20 วิ ทำตอนเปิดเครื่องแทนตอนแม่บ้านสแกน
+  $('startNote').textContent = '⏳ กำลังเตรียมระบบจำหน้า (ครั้งแรกอาจใช้ 20 วินาที)...';
+  $('startBtn').disabled = true;
+  try{
+    const c = document.createElement('canvas'); c.width = 150; c.height = 150;
+    c.getContext('2d').drawImage(video, 0, 0, 150, 150);
+    await faceapi.detectSingleFace(c, detOpts).withFaceLandmarks();
+    await faceapi.computeFaceDescriptor(c);
+  }catch(e){ console.warn('warmup', e); }
   $('start').hidden = true;
   setIdle();
   loop();
