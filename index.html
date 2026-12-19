@@ -44,14 +44,23 @@
   #result .name{font-size:40px;font-weight:800;margin-top:12px}
   #result .type{font-size:30px;margin-top:8px}
   #result .detail{font-size:22px;color:var(--muted);margin-top:8px}
-  #admin{background:var(--bg);justify-content:flex-start;overflow:auto}
-  #admin h2{margin:8px 0 16px}
-  .card{background:var(--panel);border-radius:14px;padding:16px;width:min(560px,100%);margin-bottom:14px;text-align:left}
-  .card label{display:block;font-size:15px;color:var(--muted);margin:10px 0 4px}
-  .card input,.card select{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #333a46;
-    background:#0f1115;color:var(--text)}
-  .row{display:flex;gap:10px;align-items:center}
-  .row>*{flex:1}
+  #admin{background:var(--bg);justify-content:flex-start;overflow:auto;padding:0 16px 40px;z-index:16}
+  .abar{position:sticky;top:0;z-index:2;width:min(560px,100%);display:flex;align-items:center;justify-content:space-between;
+    padding:max(14px,env(safe-area-inset-top)) 0 12px;background:var(--bg)}
+  .abar h2{margin:0;font-size:24px}
+  .card{background:var(--panel);border-radius:16px;padding:18px;width:min(560px,100%);margin-bottom:14px;text-align:left}
+  .card h3{margin:0 0 12px;font-size:20px}
+  .card label{display:block;font-size:15px;color:var(--muted);margin:12px 0 6px}
+  .card input,.card select{display:block;width:100%;min-width:0;-webkit-appearance:none;appearance:none;font:inherit;font-size:18px;
+    padding:12px;border-radius:12px;border:1px solid #333a46;background:#0f1115;color:var(--text);text-align:left}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row>*{min-width:0}
+  #camSlot{display:flex;flex-direction:column;align-items:center;margin-bottom:6px}
+  #camSlot #stage{width:200px;margin:4px 0 8px}
+  #camHint{font-size:16px;color:var(--muted);min-height:22px}
+  #regBar{height:8px;background:#2a2f3a;border-radius:4px;overflow:hidden;margin-top:12px}
+  #regBar>div{height:100%;width:0;background:var(--ok);transition:width .3s}
+  .tip{color:var(--muted);font-size:15px;margin:12px 0}
   .emp{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f3a}
   .emp:last-child{border-bottom:0}
   .emp small{color:var(--muted)}
@@ -110,12 +119,15 @@
 
 <!-- หน้าเจ้าของร้าน -->
 <div id="admin" class="overlay" hidden>
-  <h2>⚙ หน้าเจ้าของร้าน</h2>
+  <div class="abar">
+    <h2>⚙ เจ้าของร้าน</h2>
+    <button class="btn gray small" id="adminClose">✕ ปิด</button>
+  </div>
 
   <div class="card" id="pinBox">
-    <label>ใส่รหัสแอดมิน (PIN)</label>
-    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off">
-    <div class="row" style="margin-top:12px">
+    <h3>🔒 ใส่รหัสแอดมิน</h3>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <div class="row" style="margin-top:14px">
       <button class="btn gray" id="pinCancel">ยกเลิก</button>
       <button class="btn" id="pinOk">เข้าสู่ระบบ</button>
     </div>
@@ -123,8 +135,9 @@
 
   <div id="adminBody" hidden style="width:min(560px,100%)">
     <div class="card">
-      <b>➕ ลงทะเบียนใบหน้าพนักงาน</b>
-      <label>ชื่อพนักงาน (ถ้าชื่อซ้ำของเดิม = ถ่ายหน้าเพิ่มให้คนเดิม)</label>
+      <h3>➕ ลงทะเบียนหน้าพนักงาน</h3>
+      <div id="camSlot"><div id="camHint">กำลังเปิดกล้อง...</div></div>
+      <label>ชื่อพนักงาน</label>
       <input id="regName" placeholder="เช่น ป้าสมศรี">
       <div class="row">
         <div><label>เวลาเข้างาน</label><input id="regStart" type="time" value="08:30"></div>
@@ -132,17 +145,16 @@
       </div>
       <label>สาขา</label>
       <input id="regBranch">
-      <p style="color:var(--muted);font-size:15px">ให้พนักงานยืนหน้ากล้อง แล้วหันหน้าซ้าย-ขวาช้า ๆ ระหว่างถ่าย (ใช้เวลาประมาณ 5 วินาที)</p>
-      <button class="btn" id="regBtn" style="width:100%">เริ่มถ่ายหน้า</button>
+      <p class="tip">ให้พนักงานมองกล้อง แล้วหันหน้าซ้าย–ขวาช้า ๆ ระหว่างถ่าย (ประมาณ 5 วินาที) · ชื่อซ้ำของเดิม = ถ่ายหน้าเพิ่มให้คนเดิม</p>
+      <button class="btn" id="regBtn" style="width:100%">📸 เริ่มถ่ายหน้า</button>
+      <div id="regBar" hidden><div></div></div>
       <div id="regStatus" style="margin-top:10px;font-size:18px"></div>
     </div>
 
     <div class="card">
-      <b>👥 พนักงานที่ลงทะเบียนแล้ว</b>
-      <div id="empList" style="margin-top:8px">กำลังโหลด...</div>
+      <h3>👥 พนักงานที่ลงทะเบียนแล้ว</h3>
+      <div id="empList">กำลังโหลด...</div>
     </div>
-
-    <button class="btn gray" id="adminClose" style="width:100%">ปิดหน้าเจ้าของร้าน กลับไปหน้าลงเวลา</button>
   </div>
 </div>
 
@@ -176,7 +188,7 @@ if (!BRANCH || BRANCH.startsWith('__')) BRANCH = 'สาขาหลัก';
 const $ = id => document.getElementById(id);
 const video = $('video'), stage = $('stage');
 let detOpts, state = 'loading', blink = null, noFaceSince = 0;
-let adminPin = '', audioCtx = null;
+let adminPin = '', audioCtx = null, regBusy = false;
 
 /* ---------- นาฬิกา ---------- */
 function tick(){
@@ -316,9 +328,14 @@ async function loop(){
     if((state==='idle' || state==='blink') && video.readyState >= 2){
       const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
       handleFrame(det);
+    }else if(state==='admin' && !$('adminBody').hidden && video.readyState >= 2 && !regBusy){
+      const det = await faceapi.detectSingleFace(video, detOpts);
+      const ok = det && det.box.width / video.videoWidth >= MIN_FACE_RATIO;
+      $('camHint').textContent = !det ? 'ยังไม่เห็นหน้า — ให้พนักงานมองกล้อง' : ok ? '✅ เห็นหน้าชัด พร้อมถ่าย' : 'ขยับเข้ามาใกล้กล้องอีกนิด';
+      stage.className = ok ? 'ok' : 'ready';
     }
   }catch(e){ console.error(e); }
-  setTimeout(loop, (state==='idle' || state==='blink') ? 60 : 300);
+  setTimeout(loop, (state==='idle' || state==='blink') ? 60 : 350);
 }
 
 function handleFrame(det){
@@ -477,12 +494,18 @@ $('adminBtn').onclick = ()=>{
   state = 'admin';
   clearTimeout(sleepTimer); clearTimeout(scanTimer);
   $('sleep').hidden = true;
+  $('adminBtn').hidden = true;
   $('admin').hidden = false; $('pinBox').hidden = false; $('adminBody').hidden = true;
   $('pinInput').value = ''; setTimeout(()=>$('pinInput').focus(), 100);
 };
 $('pinCancel').onclick = closeAdmin;
 $('adminClose').onclick = closeAdmin;
-function closeAdmin(){ adminPin=''; $('admin').hidden = true; goSleep(); }
+function closeAdmin(){
+  adminPin=''; $('admin').hidden = true; $('adminBtn').hidden = false;
+  $('stage').parentNode !== $('app') && $('app').insertBefore(stage, $('msg'));
+  $('regStatus').textContent = ''; $('regBar').hidden = true;
+  goSleep();
+}
 
 $('pinOk').onclick = async ()=>{
   const pin = $('pinInput').value.trim();
@@ -492,8 +515,9 @@ $('pinOk').onclick = async ()=>{
     const r = await api({action:'employees', pin});
     if(!r.ok){ alert(r.error || 'PIN ไม่ถูกต้อง'); return; }
     adminPin = pin;
-    try{ if(!video.srcObject) await startCamera(); }catch(e){ alert('เปิดกล้องไม่ได้: ' + e.message); }
     $('pinBox').hidden = true; $('adminBody').hidden = false;
+    $('camSlot').insertBefore(stage, $('camHint')); stage.className = 'ready';
+    try{ if(!video.srcObject) await startCamera(); }catch(e){ $('camHint').textContent = '❌ เปิดกล้องไม่ได้: ' + e.message; }
     renderEmployees(r.employees);
   }catch(e){ alert('ติดต่อระบบไม่ได้: ' + e.message); }
   finally{ $('pinOk').disabled = false; }
@@ -529,11 +553,13 @@ $('regBtn').onclick = async ()=>{
   const name = $('regName').value.trim();
   if(!name) return alert('กรุณาใส่ชื่อพนักงาน');
   const status = $('regStatus'), btn = $('regBtn');
-  btn.disabled = true;
+  btn.disabled = true; regBusy = true;
+  $('regBar').hidden = false; $('regBar').firstElementChild.style.width = '0';
   const samples = []; let photo = '';
   const need = 6, started = Date.now();
   while(samples.length < need && Date.now() - started < 20000){
     status.textContent = '📸 กำลังถ่าย ' + samples.length + '/' + need + ' — หันหน้าซ้าย-ขวาช้า ๆ';
+    $('regBar').firstElementChild.style.width = Math.round(samples.length/need*100) + '%';
     const r = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks().withFaceDescriptor();
     if(r && r.detection.box.width / video.videoWidth >= MIN_FACE_RATIO){
       samples.push(Array.from(r.descriptor).map(v=>Math.round(v*10000)/10000));
@@ -543,8 +569,9 @@ $('regBtn').onclick = async ()=>{
   }
   if(samples.length < 3){
     status.textContent = '❌ เห็นหน้าไม่ชัดพอ ลองยืนใกล้กล้องและให้แสงสว่างพอ';
-    btn.disabled = false; return;
+    btn.disabled = false; regBusy = false; $('regBar').hidden = true; return;
   }
+  $('regBar').firstElementChild.style.width = '100%';
   status.textContent = 'กำลังบันทึก...';
   try{
     const r = await api({ action:'register', pin:adminPin, name, branch:$('regBranch').value.trim()||BRANCH,
@@ -555,18 +582,9 @@ $('regBtn').onclick = async ()=>{
       refreshEmployees();
     }else status.textContent = '❌ ' + (r.error || 'บันทึกไม่สำเร็จ');
   }catch(e){ status.textContent = '❌ ติดต่อระบบไม่ได้: ' + e.message; }
-  btn.disabled = false;
+  btn.disabled = false; regBusy = false;
 };
 
-/* (ในหน้าเจ้าของร้าน ต้องการให้เห็นกล้องตอนถ่าย) */
-const adminObserver = new MutationObserver(()=>{
-  const open = !$('admin').hidden && !$('adminBody').hidden;
-  if(open){ stage.style.position='fixed'; stage.style.top='12px'; stage.style.right='12px';
-    stage.style.width='120px'; stage.style.zIndex='20'; stage.style.margin='0'; }
-  else{ stage.removeAttribute('style'); }
-});
-adminObserver.observe($('admin'), {attributes:true});
-adminObserver.observe($('adminBody'), {attributes:true});
 
 loadModels().catch(e=>{ $('startNote').textContent = '❌ โหลดระบบไม่สำเร็จ: ' + (e.message||e); });
 </script>
