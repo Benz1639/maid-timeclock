@@ -4,165 +4,242 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ลงเวลา">
+<meta name="theme-color" content="#0B0B0F">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>ลงเวลาแม่บ้าน</title>
 <style>
   :root{
-    --bg:#0f1115; --panel:#1a1d24; --text:#f4f5f7; --muted:#9aa0ab;
-    --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --accent:#3b82f6;
+    --bg:#0B0B0F; --card:#1C1C1E; --card2:#2C2C2E; --line:#38383A;
+    --text:#F2F2F7; --muted:#8E8E93; --dim:#48484A;
+    --green:#30D158; --green-bg:#0F3D1E; --red:#FF453A; --red-bg:#3D0F0F;
+    --orange:#FF9F0A; --orange-bg:#3D2A0A; --blue:#0A84FF; --blue-bg:#0A2540;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-    font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",Tahoma,sans-serif;overflow:hidden}
-  #app{display:flex;flex-direction:column;align-items:center;height:100%;padding:max(16px,env(safe-area-inset-top)) 16px 16px}
-  header{text-align:center;width:100%}
-  #branch{font-size:18px;color:var(--muted)}
-  #clock{font-size:64px;font-weight:700;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
-  #date{font-size:18px;color:var(--muted)}
-  #stage{position:relative;width:min(80vw,46vh);aspect-ratio:1;margin:18px 0;border-radius:50%;overflow:hidden;
-    border:6px solid #2a2f3a;transition:border-color .2s;background:#000}
-  #stage.ready{border-color:var(--accent)}
-  #stage.blink{border-color:var(--warn)}
-  #stage.ok{border-color:var(--ok)}
-  #stage.bad{border-color:var(--bad)}
-  video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-  #msg{font-size:30px;font-weight:700;text-align:center;min-height:42px}
-  #sub{font-size:18px;color:var(--muted);text-align:center;min-height:26px;margin-top:6px}
-  #queue{position:fixed;left:12px;bottom:12px;font-size:14px;color:var(--warn)}
-  #adminBtn{position:fixed;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;border:0;
-    background:transparent;color:#444b57;font-size:24px}
-  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:24px;text-align:center;z-index:10}
-  #start{background:var(--bg)}
-  #start button,.btn{font:inherit;font-size:22px;font-weight:700;border:0;border-radius:14px;padding:16px 28px;
-    background:var(--accent);color:#fff}
-  .btn.gray{background:#374151}
-  .btn.red{background:var(--bad)}
-  .btn.small{font-size:16px;padding:10px 16px}
-  #result{background:rgba(0,0,0,.88)}
-  #result .icon{font-size:110px;line-height:1}
-  #result .name{font-size:40px;font-weight:800;margin-top:12px}
-  #result .type{font-size:30px;margin-top:8px}
-  #result .detail{font-size:22px;color:var(--muted);margin-top:8px}
-  #admin{background:var(--bg);justify-content:flex-start;overflow:auto;padding:0 16px 40px;z-index:16}
-  .abar{position:sticky;top:0;z-index:2;width:min(560px,100%);display:flex;align-items:center;justify-content:space-between;
-    padding:max(14px,env(safe-area-inset-top)) 0 12px;background:var(--bg)}
-  .abar h2{margin:0;font-size:24px}
-  .card{background:var(--panel);border-radius:16px;padding:18px;width:min(560px,100%);margin-bottom:14px;text-align:left}
-  .card h3{margin:0 0 12px;font-size:20px}
-  .card label{display:block;font-size:15px;color:var(--muted);margin:12px 0 6px}
-  .card input,.card select{display:block;width:100%;min-width:0;-webkit-appearance:none;appearance:none;font:inherit;font-size:18px;
-    padding:12px;border-radius:12px;border:1px solid #333a46;background:#0f1115;color:var(--text);text-align:left}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .row>*{min-width:0}
-  #camSlot{display:flex;flex-direction:column;align-items:center;margin-bottom:6px}
-  #camSlot #stage{width:200px;margin:4px 0 8px}
-  #camHint{font-size:16px;color:var(--muted);min-height:22px}
-  #regBar{height:8px;background:#2a2f3a;border-radius:4px;overflow:hidden;margin-top:12px}
-  #regBar>div{height:100%;width:0;background:var(--ok);transition:width .3s}
-  .tip{color:var(--muted);font-size:15px;margin:12px 0}
-  .emp{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f3a}
-  .emp:last-child{border-bottom:0}
-  .emp small{color:var(--muted)}
-  #pinBox input{font-size:32px;text-align:center;letter-spacing:10px}
-  #sleep{background:#000;z-index:12;cursor:pointer}
-  #sleep .sclock{font-size:56px;font-weight:700;color:#3a3f4a;font-variant-numeric:tabular-nums}
-  #sleep .sbranch{font-size:18px;color:#2c313b;margin-bottom:28px}
-  #sleep .shint{font-size:24px;color:#4b5260}
-  #wakeBtn{font:inherit;font-size:30px;font-weight:800;border:0;border-radius:22px;padding:28px 40px;
-    background:var(--accent);color:#fff;margin-top:10px}
-  #adminBtn{z-index:15}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
+    font-family:-apple-system,"SF Pro Display","Sukhumvit Set","Noto Sans Thai",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  svg.i{width:1em;height:1em;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:-0.14em}
   [hidden]{display:none!important}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));background:var(--bg)}
+  .fade{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(48,209,88,.35)}50%{box-shadow:0 0 0 14px rgba(48,209,88,0)}}
+
+  /* ปุ่ม */
+  .btn{font:inherit;font-size:17px;font-weight:600;border:0;border-radius:14px;padding:15px 22px;background:var(--green);color:#04260F;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s,opacity .2s}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--dim)}
+  .btn.danger{background:var(--red-bg);color:var(--red)}
+  .btn.sm{font-size:14px;padding:9px 14px;border-radius:11px}
+  .iconbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--muted);font-size:20px;
+    display:flex;align-items:center;justify-content:center}
+
+  /* หน้าเริ่ม */
+  #start{justify-content:center;text-align:center;z-index:30}
+  #start .logo{width:84px;height:84px;border-radius:22px;background:var(--card);color:var(--green);font-size:44px;
+    display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+  #start h1{font-size:26px;font-weight:700;margin:0 0 6px}
+  #startNote{color:var(--muted);font-size:16px;margin:0 0 26px;min-height:22px;max-width:320px;line-height:1.5}
+
+  /* จอพัก */
+  #sleep{z-index:10;cursor:pointer}
+  .branch{font-size:15px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  #sClock{font-size:84px;font-weight:600;letter-spacing:-3px;margin-top:22px;font-variant-numeric:tabular-nums;line-height:1}
+  #sDate{font-size:17px;color:var(--muted);margin-top:8px}
+  .grow{flex:1}
+  #ring{width:168px;height:168px;border-radius:50%;border:2.5px solid var(--green);display:flex;align-items:center;justify-content:center;
+    animation:pulse 2.6s ease-in-out infinite;transition:transform .15s}
+  #ring:active{transform:scale(.96)}
+  #ring>div{width:138px;height:138px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;
+    color:var(--green);font-size:62px}
+  #sLabel{font-size:21px;font-weight:600;margin-top:18px}
+  #sHint{font-size:14px;color:var(--muted);margin-top:4px;min-height:18px}
+  #queue{font-size:13px;color:var(--orange);margin-top:10px;min-height:16px}
+  #gear{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:12;
+    background:transparent;color:#3A3A3C;width:44px;height:44px;font-size:22px}
+
+  /* หน้าสแกน */
+  #scan{z-index:5}
+  #scanTop{font-size:15px;color:var(--muted);display:flex;gap:8px;align-items:center}
+  #scanTop b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+  #stage{position:relative;width:min(78vw,44vh);aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--card2);
+    border:4px solid var(--card2);transition:border-color .2s}
+  #stage.ready{border-color:var(--green)}
+  #stage.blink{border-color:var(--orange)}
+  #stage.ok{border-color:var(--green)}
+  #stage.bad{border-color:var(--red)}
+  #stage.busy::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:4px solid transparent;border-top-color:var(--text);
+    animation:spin .9s linear infinite}
+  video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #msg{font-size:26px;font-weight:700;text-align:center;margin-top:22px;min-height:34px;display:flex;align-items:center;gap:8px}
+  #sub{font-size:16px;color:var(--muted);text-align:center;min-height:22px;margin-top:6px}
+  #timebar{width:150px;height:4px;background:var(--card2);border-radius:2px;margin-top:16px;overflow:hidden}
+  #timebar>div{height:100%;width:100%;background:var(--orange);border-radius:2px;transform-origin:left}
+  #scanCancel{margin-top:22px}
+
+  /* ผลลัพธ์ */
+  #result{z-index:20;justify-content:center;text-align:center}
+  #rIcon{width:120px;height:120px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:64px;animation:pop .45s ease}
+  #rIcon.ok{background:var(--green-bg);color:var(--green)}
+  #rIcon.bad{background:var(--red-bg);color:var(--red)}
+  #rIcon.wait{background:var(--orange-bg);color:var(--orange)}
+  #rName{font-size:34px;font-weight:700;margin-top:22px}
+  #rPill{display:inline-block;font-size:18px;font-weight:600;border-radius:30px;padding:8px 18px;margin-top:12px}
+  #rPill.in{background:var(--green-bg);color:var(--green)}
+  #rPill.out{background:var(--blue-bg);color:var(--blue)}
+  #rPill.late{background:var(--orange-bg);color:var(--orange)}
+  #rDetail{font-size:16px;color:var(--muted);margin-top:14px;max-width:320px;line-height:1.5}
+  #rRetry{margin-top:26px}
+
+  /* เจ้าของร้าน */
+  #admin{z-index:25;overflow:auto;align-items:stretch;padding-top:0}
+  .abar{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+    padding:max(14px,env(safe-area-inset-top)) 0 12px;background:var(--bg);max-width:560px;width:100%;margin:0 auto}
+  .abar h2{margin:0;font-size:22px;font-weight:700;display:flex;gap:8px;align-items:center}
+  .wrap{max-width:560px;width:100%;margin:0 auto}
+  #pinBox{display:flex;flex-direction:column;align-items:center;padding-top:6vh}
+  #pinBox p{color:var(--muted);margin:0 0 14px;font-size:16px}
+  #dots{display:flex;gap:14px;height:16px;margin-bottom:28px}
+  #dots span{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--dim)}
+  #dots span.on{background:var(--text);border-color:var(--text)}
+  #dots.shake{animation:shake .35s}
+  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+  #pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 22px}
+  #pad button{width:76px;height:76px;border-radius:50%;border:0;background:var(--card);color:var(--text);font:inherit;font-size:30px;font-weight:500}
+  #pad button:active{background:var(--card2)}
+  #pad button.t{background:transparent;font-size:16px;color:var(--muted)}
+  .card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:14px}
+  .card h3{margin:0 0 12px;font-size:17px;font-weight:600}
+  .camrow{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+  #camSlot #stage{width:84px;flex:none;border-width:3px}
+  #camHint{font-size:14px;color:var(--muted);line-height:1.4}
+  .card label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  .card input{display:block;width:100%;min-width:0;-webkit-appearance:none;appearance:none;font:inherit;font-size:17px;
+    padding:12px 14px;border-radius:12px;border:0;background:var(--card2);color:var(--text);text-align:left;-webkit-user-select:text;user-select:text}
+  .card input::placeholder{color:var(--dim)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .two>*{min-width:0}
+  .tip{color:var(--muted);font-size:13px;margin:12px 0;line-height:1.5}
+  #regBar{height:6px;background:var(--card2);border-radius:3px;overflow:hidden;margin-top:12px}
+  #regBar>div{height:100%;width:0;background:var(--green);transition:width .3s}
+  #regStatus{margin-top:10px;font-size:15px;min-height:20px}
+  .emp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  .emp:first-child{border-top:0}
+  .emp b{font-weight:600}
+  .emp small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .empty{color:var(--muted);font-size:15px}
 </style>
 </head>
 <body>
 
-<div id="app">
-  <header>
-    <div id="branch"></div>
-    <div id="clock">--:--</div>
-    <div id="date"></div>
-  </header>
-  <div id="stage"><video id="video" autoplay muted playsinline></video></div>
-  <div id="msg">กำลังโหลด...</div>
-  <div id="sub"></div>
+<!-- ไอคอน (เส้นบาง) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2"/><path d="M9 10v.01M15 10v.01M9.5 15a3.5 3.5 0 0 0 5 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M21 9c-2.4 2.67-5.4 4-9 4s-6.6-1.33-9-4M3 15l2.5-3.8M21 15l-2.5-3.8M9 17l.5-4M15 17l-.5-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 6a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5-5a1.5 1.5 0 0 1 0-2l5-5zM12 10l4 4M16 10l-4 4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.6 4.4 0 0 1 0-9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M12 13v9M9 19l3 3l3-3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<!-- 1) หน้าเริ่ม: iPhone ต้องแตะก่อน จึงเปิดกล้อง/เสียงได้ -->
+<div id="start" class="screen">
+  <div class="logo"><svg class="i"><use href="#i-scan"/></svg></div>
+  <h1>ระบบลงเวลา</h1>
+  <p id="startNote">กำลังโหลดระบบจดจำใบหน้า...</p>
+  <button class="btn" id="startBtn" disabled>เริ่มใช้งาน</button>
+</div>
+
+<!-- 2) จอพัก: กล้องปิด -->
+<div id="sleep" class="screen" hidden>
+  <div class="branch"><svg class="i"><use href="#i-pin"/></svg><span id="sBranch"></span></div>
+  <div id="sClock">--:--</div>
+  <div id="sDate"></div>
+  <div class="grow"></div>
+  <div id="ring"><div><svg class="i"><use href="#i-scan"/></svg></div></div>
+  <div id="sLabel">แตะเพื่อสแกนหน้า</div>
+  <div id="sHint">เข้างาน · ออกงาน</div>
   <div id="queue"></div>
-  <button id="adminBtn" aria-label="ตั้งค่า">⚙</button>
+  <div class="grow"></div>
+</div>
+<button id="gear" class="iconbtn" aria-label="ตั้งค่าเจ้าของร้าน" hidden><svg class="i"><use href="#i-gear"/></svg></button>
+
+<!-- 3) หน้าสแกน -->
+<div id="scan" class="screen" hidden>
+  <div id="scanTop"><b id="clock">--:--</b><span>·</span><span id="branch"></span></div>
+  <div class="grow"></div>
+  <div id="stage"><video id="video" autoplay muted playsinline></video></div>
+  <div id="msg"></div>
+  <div id="sub"></div>
+  <div id="timebar"><div></div></div>
+  <button class="btn ghost sm" id="scanCancel">ยกเลิก</button>
+  <div class="grow"></div>
 </div>
 
-<!-- หน้าเริ่มต้น (iPhone ต้องแตะก่อน จึงเปิดกล้อง/เสียงได้) -->
-<div id="start" class="overlay">
-  <div style="font-size:72px">🕘</div>
-  <h1 style="margin:10px 0 6px">ระบบลงเวลาแม่บ้าน</h1>
-  <p id="startNote" style="color:var(--muted);font-size:18px">กำลังโหลดระบบจดจำใบหน้า...</p>
-  <button id="startBtn" disabled>แตะเพื่อเริ่มใช้งาน</button>
+<!-- 4) ผลการสแกน -->
+<div id="result" class="screen" hidden>
+  <div id="rIcon"></div>
+  <div id="rName"></div>
+  <div><span id="rPill"></span></div>
+  <div id="rDetail"></div>
+  <button class="btn ghost" id="rRetry" hidden>ลองอีกครั้ง</button>
 </div>
 
-<!-- จอพัก: กล้องปิด ไม่สแกนใคร จนกว่าจะแตะแล้วกดปุ่ม -->
-<div id="sleep" class="overlay" hidden>
-  <div class="sbranch" id="sBranch"></div>
-  <div class="sclock" id="sClock">--:--</div>
-  <div id="sTap" class="shint" style="margin-top:28px">👆 แตะหน้าจอเพื่อลงเวลา</div>
-  <div id="sWake" hidden>
-    <button id="wakeBtn">📷 สแกนหน้าลงเวลา</button>
-    <div class="shint" style="font-size:18px;margin-top:14px">กดแล้วมองกล้อง หลับตาแป๊บนึง</div>
-  </div>
-</div>
-
-<!-- ผลการสแกน -->
-<div id="result" class="overlay" hidden>
-  <div class="icon" id="rIcon">✅</div>
-  <div class="name" id="rName"></div>
-  <div class="type" id="rType"></div>
-  <div class="detail" id="rDetail"></div>
-</div>
-
-<!-- หน้าเจ้าของร้าน -->
-<div id="admin" class="overlay" hidden>
+<!-- 5) เจ้าของร้าน -->
+<div id="admin" class="screen" hidden>
   <div class="abar">
-    <h2>⚙ เจ้าของร้าน</h2>
-    <button class="btn gray small" id="adminClose">✕ ปิด</button>
+    <h2><svg class="i"><use href="#i-lock"/></svg>เจ้าของร้าน</h2>
+    <button class="iconbtn" id="adminClose" aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
 
-  <div class="card" id="pinBox">
-    <h3>🔒 ใส่รหัสแอดมิน</h3>
-    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
-    <div class="row" style="margin-top:14px">
-      <button class="btn gray" id="pinCancel">ยกเลิก</button>
-      <button class="btn" id="pinOk">เข้าสู่ระบบ</button>
-    </div>
+  <div id="pinBox" class="wrap">
+    <p>ใส่รหัสแอดมิน</p>
+    <div id="dots"></div>
+    <div id="pad"></div>
   </div>
 
-  <div id="adminBody" hidden style="width:min(560px,100%)">
+  <div id="adminBody" class="wrap" hidden>
     <div class="card">
-      <h3>➕ ลงทะเบียนหน้าพนักงาน</h3>
-      <div id="camSlot"><div id="camHint">กำลังเปิดกล้อง...</div></div>
+      <h3>ลงทะเบียนหน้าพนักงาน</h3>
+      <div class="camrow" id="camSlot"><div id="camHint">กำลังเปิดกล้อง...</div></div>
       <label>ชื่อพนักงาน</label>
-      <input id="regName" placeholder="เช่น ป้าสมศรี">
-      <div class="row">
+      <input id="regName" placeholder="เช่น ป้าสมศรี" autocomplete="off">
+      <div class="two">
         <div><label>เวลาเข้างาน</label><input id="regStart" type="time" value="08:30"></div>
         <div><label>เวลาเลิกงาน</label><input id="regEnd" type="time" value="17:30"></div>
       </div>
       <label>สาขา</label>
-      <input id="regBranch">
-      <p class="tip">ให้พนักงานมองกล้อง แล้วหันหน้าซ้าย–ขวาช้า ๆ ระหว่างถ่าย (ประมาณ 5 วินาที) · ชื่อซ้ำของเดิม = ถ่ายหน้าเพิ่มให้คนเดิม</p>
-      <button class="btn" id="regBtn" style="width:100%">📸 เริ่มถ่ายหน้า</button>
+      <input id="regBranch" autocomplete="off">
+      <p class="tip">ให้พนักงานมองกล้อง แล้วหันหน้าซ้าย–ขวาช้า ๆ ระหว่างถ่าย (ประมาณ 5 วินาที) · ใส่ชื่อซ้ำของเดิม = ถ่ายหน้าเพิ่มให้คนเดิม</p>
+      <button class="btn" id="regBtn" style="width:100%"><svg class="i"><use href="#i-plus"/></svg>ถ่ายหน้า 6 รูป</button>
       <div id="regBar" hidden><div></div></div>
-      <div id="regStatus" style="margin-top:10px;font-size:18px"></div>
+      <div id="regStatus"></div>
     </div>
 
     <div class="card">
-      <h3>👥 พนักงานที่ลงทะเบียนแล้ว</h3>
-      <div id="empList">กำลังโหลด...</div>
+      <h3 style="display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-users"/></svg><span id="empTitle">พนักงาน</span></h3>
+      <div id="empList" class="empty">กำลังโหลด...</div>
     </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
 <script>
-/* ================== ตั้งค่า ==================
-   ถ้าเปิดหน้านี้จาก Google Apps Script ระบบใส่ค่าให้เอง ไม่ต้องแก้
-   ถ้าเอาไฟล์นี้ไปวางเว็บอื่น ให้แก้ 2 บรรทัดนี้ */
+/* ================== ตั้งค่า ================== */
 const API_URL   = 'https://script.google.com/macros/s/AKfycby6vTiR1Odh8NhSNWP-AQ814qCfU1dgE0i1goZyLZ-Fhs33ZSB2cuArJ0i_OKFlMUR88A/exec';
 const KIOSK_KEY = (function(){
   // รหัสเครื่องมาจากท้ายลิงก์ ?k=... แล้วจำไว้ในเครื่อง (ไม่เก็บในหน้าเว็บสาธารณะ)
@@ -170,37 +247,38 @@ const KIOSK_KEY = (function(){
   if (k) localStorage.setItem('kioskKey', k);
   return localStorage.getItem('kioskKey') || '';
 })();
-let BRANCH      = '__BRANCH__';
+let BRANCH = '__BRANCH__';
 /* ============================================ */
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
-const BLINK_TIMEOUT_MS = 8000;
-const DEBUG = new URLSearchParams(location.search).has('debug');   // ต้องกระพริบตาภายในกี่ ms
-const MIN_FACE_RATIO   = 0.22;   // หน้าต้องใหญ่อย่างน้อยกี่ % ของภาพ (ยืนใกล้พอ)
-const RESULT_SHOW_MS   = 3500;
-const SCAN_WINDOW_MS   = 30000;  // กดสแกนแล้ว ถ้าไม่สแกนภายในกี่ ms กลับไปจอพัก
-const WAKE_BTN_MS      = 10000;  // แตะจอแล้ว ถ้าไม่กดปุ่มภายในกี่ ms กลับไปจอพัก
+const BLINK_TIMEOUT_MS = 8000;   // ต้องหลับตาภายในกี่ ms (แล้วเริ่มนับใหม่)
+const MIN_FACE_RATIO   = 0.22;   // หน้าต้องกว้างอย่างน้อยกี่ % ของภาพ
+const RESULT_OK_MS     = 3500;   // โชว์ผลสำเร็จกี่ ms
+const RESULT_BAD_MS    = 7000;   // โชว์ผลไม่ผ่านกี่ ms (มีปุ่มลองใหม่)
+const SCAN_WINDOW_MS   = 30000;  // เปิดกล้องแล้ว ถ้าไม่สแกนภายในกี่ ms กลับจอพัก
+const DEBUG = new URLSearchParams(location.search).has('debug');
 
 const qs = new URLSearchParams(location.search);
-if (qs.get('branch')) BRANCH = qs.get('branch');
-if (!BRANCH || BRANCH.startsWith('__')) BRANCH = 'สาขาหลัก';
+if (qs.get('branch')) { BRANCH = qs.get('branch'); localStorage.setItem('branch', BRANCH); }
+if (!BRANCH || BRANCH.startsWith('__')) BRANCH = localStorage.getItem('branch') || 'สาขาหลัก';
 
 const $ = id => document.getElementById(id);
+const icon = n => '<svg class="i"><use href="#i-' + n + '"/></svg>';
 const video = $('video'), stage = $('stage');
 let detOpts, state = 'loading', blink = null, noFaceSince = 0;
-let adminPin = '', audioCtx = null, regBusy = false;
+let adminPin = '', audioCtx = null, regBusy = false, scanTimer = null, resultTimer = null, barStart = 0;
+
+function show(id){ ['sleep','scan','result'].forEach(s => $(s).hidden = (s !== id)); $(id).classList.remove('fade'); void $(id).offsetWidth; $(id).classList.add('fade'); }
 
 /* ---------- นาฬิกา ---------- */
 function tick(){
   const d = new Date();
-  $('clock').textContent = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-  $('date').textContent = d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  $('sClock').textContent = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const hm = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
+  $('sClock').textContent = hm; $('clock').textContent = hm;
+  $('sDate').textContent = d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long'});
 }
 setInterval(tick, 1000); tick();
-$('branch').textContent = '📍 ' + BRANCH;
-$('sBranch').textContent = '📍 ' + BRANCH;
-$('regBranch').value = BRANCH;
+$('sBranch').textContent = BRANCH; $('branch').textContent = BRANCH; $('regBranch').value = BRANCH;
 
 /* ---------- เสียง ---------- */
 function beep(ok){
@@ -215,33 +293,26 @@ function beep(ok){
 }
 
 /* ---------- ให้จอไม่ดับ ---------- */
-let wakeLock = null;
-async function keepAwake(){
-  try{ if('wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); } }catch(e){}
-}
+async function keepAwake(){ try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') keepAwake(); });
 
 /* ---------- โหลดโมเดล ---------- */
 async function loadModels(){
-  if(!window.faceapi){ $('startNote').textContent = '❌ โหลดระบบจดจำใบหน้าไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; return; }
-  try{
-    await faceapi.tf.setBackend('webgl'); await faceapi.tf.ready();
-  }catch(e){ /* ใช้ backend อื่นอัตโนมัติ */ }
+  if(!window.faceapi){ $('startNote').textContent = 'โหลดระบบจดจำใบหน้าไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่'; return; }
+  try{ await faceapi.tf.setBackend('webgl'); await faceapi.tf.ready(); }catch(e){}
   await Promise.all([
     faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
     faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
     faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
   ]);
   detOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-  $('startNote').textContent = 'พร้อมใช้งาน';
+  $('startNote').textContent = 'สาขา ' + BRANCH + ' · พร้อมใช้งาน';
   $('startBtn').disabled = false;
 }
 
-/* ---------- เปิดกล้อง ---------- */
+/* ---------- กล้อง ---------- */
 async function startCamera(){
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video:{ facingMode:'user', width:{ideal:640}, height:{ideal:640} }, audio:false
-  });
+  const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:640}, height:{ideal:640} }, audio:false });
   video.srcObject = stream;
   await video.play();
 }
@@ -251,76 +322,63 @@ function stopCamera(){
   video.srcObject = null;
 }
 
-/* ---------- จอพัก (กล้องปิด) ---------- */
-let sleepTimer = null, scanTimer = null;
-function goSleep(){
-  clearTimeout(sleepTimer); clearTimeout(scanTimer);
-  stopCamera();
-  state = 'sleep'; blink = null;
-  $('result').hidden = true;
-  $('sWake').hidden = true; $('sTap').hidden = false;
-  $('sleep').hidden = false;
-}
-$('sleep').onclick = (ev)=>{
-  if(ev.target.closest('#wakeBtn')) return;
-  $('sTap').hidden = true; $('sWake').hidden = false;
-  clearTimeout(sleepTimer);
-  sleepTimer = setTimeout(goSleep, WAKE_BTN_MS);
-};
-$('wakeBtn').onclick = async ()=>{
-  clearTimeout(sleepTimer);
-  $('wakeBtn').disabled = true;
-  try{
-    await startCamera();
-  }catch(e){
-    $('sWake').hidden = true; $('sTap').hidden = false;
-    $('sTap').textContent = '❌ เปิดกล้องไม่ได้ แตะเพื่อลองใหม่';
-    return;
-  }finally{ $('wakeBtn').disabled = false; }
-  $('sTap').textContent = '👆 แตะหน้าจอเพื่อลงเวลา';
-  $('sleep').hidden = true;
-  setIdle();
-  scanTimer = setTimeout(()=>{ if(state==='idle' || state==='blink') goSleep(); }, SCAN_WINDOW_MS);
-};
-
 $('startBtn').onclick = async ()=>{
-  try{
-    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
-  }catch(e){}
-  try{
-    await startCamera();
-  }catch(e){
-    $('startNote').textContent = '❌ เปิดกล้องไม่ได้: ' + (e.message||e) + ' — ตรวจว่าอนุญาตให้ใช้กล้องแล้ว';
-    return;
-  }
-  keepAwake();
-  // อุ่นเครื่องโมเดลจำหน้า: iPhone ต้องเตรียมครั้งแรกนาน ~15-20 วิ ทำตอนเปิดเครื่องแทนตอนแม่บ้านสแกน
-  $('startNote').textContent = '⏳ กำลังเตรียมระบบจำหน้า (ครั้งแรกอาจใช้ 20 วินาที)...';
+  try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
   $('startBtn').disabled = true;
+  try{ await startCamera(); }
+  catch(e){ $('startNote').textContent = 'เปิดกล้องไม่ได้ — ตรวจว่าอนุญาตให้ใช้กล้องแล้ว (' + (e.message||e) + ')'; $('startBtn').disabled = false; return; }
+  keepAwake();
+  // อุ่นเครื่องโมเดลจำหน้า: iPhone เตรียมครั้งแรกนาน ~15-20 วิ ทำตอนนี้แทนตอนแม่บ้านสแกน
+  $('startNote').textContent = 'กำลังเตรียมระบบจำหน้า (ครั้งแรกอาจใช้ 20 วินาที)...';
   try{
     const c = document.createElement('canvas'); c.width = 150; c.height = 150;
     c.getContext('2d').drawImage(video, 0, 0, 150, 150);
     await faceapi.detectSingleFace(c, detOpts).withFaceLandmarks();
     await faceapi.computeFaceDescriptor(c);
   }catch(e){ console.warn('warmup', e); }
-  $('start').hidden = true;
+  $('start').hidden = true; $('gear').hidden = false;
   goSleep();
   loop();
   flushQueue();
   setInterval(flushQueue, 30000);
 };
 
-/* ---------- ตรวจการกระพริบตา ---------- */
+/* ---------- จอพัก ---------- */
+function goSleep(){
+  clearTimeout(scanTimer); clearTimeout(resultTimer);
+  stopCamera();
+  state = 'sleep'; blink = null;
+  show('sleep');
+}
+$('sleep').onclick = async ()=>{
+  if(state !== 'sleep') return;
+  state = 'opening';
+  $('sHint').textContent = 'กำลังเปิดกล้อง...';
+  try{ await startCamera(); }
+  catch(e){ $('sHint').textContent = 'เปิดกล้องไม่ได้ แตะเพื่อลองใหม่'; state = 'sleep'; return; }
+  $('sHint').textContent = 'เข้างาน · ออกงาน';
+  startScan();
+};
+function startScan(){
+  clearTimeout(scanTimer); clearTimeout(resultTimer);
+  show('scan');
+  setIdle();
+  scanTimer = setTimeout(()=>{ if(state==='idle' || state==='blink') goSleep(); }, SCAN_WINDOW_MS);
+}
+$('scanCancel').onclick = goSleep;
+
+/* ---------- ตรวจการหลับตา ---------- */
 function eyeRatio(p){
   const d = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
   return (d(p[1],p[5]) + d(p[2],p[4])) / (2 * d(p[0],p[3]));
 }
-
+function setMsg(html, sub){ $('msg').innerHTML = html; $('sub').textContent = sub || ''; }
+function setBar(on){ $('timebar').style.visibility = on ? 'visible' : 'hidden'; if(on) barStart = Date.now(); }
 function setIdle(){
   state = 'idle'; blink = null;
   stage.className = 'ready';
-  $('msg').textContent = 'ยืนหน้ากล้องเพื่อลงเวลา';
-  $('sub').textContent = 'มองกล้อง แล้วหลับตาแป๊บนึง (ครึ่งวินาที)';
+  setMsg('มองกล้อง', 'ให้เห็นหน้าเต็มวงกลม');
+  setBar(false);
 }
 
 async function loop(){
@@ -331,8 +389,13 @@ async function loop(){
     }else if(state==='admin' && !$('adminBody').hidden && video.readyState >= 2 && !regBusy){
       const det = await faceapi.detectSingleFace(video, detOpts);
       const ok = det && det.box.width / video.videoWidth >= MIN_FACE_RATIO;
-      $('camHint').textContent = !det ? 'ยังไม่เห็นหน้า — ให้พนักงานมองกล้อง' : ok ? '✅ เห็นหน้าชัด พร้อมถ่าย' : 'ขยับเข้ามาใกล้กล้องอีกนิด';
+      $('camHint').textContent = !det ? 'ยังไม่เห็นหน้า — ให้พนักงานมองกล้อง' : ok ? 'เห็นหน้าชัด พร้อมถ่าย' : 'ขยับเข้ามาใกล้กล้องอีกนิด';
+      $('camHint').style.color = ok ? 'var(--green)' : '';
       stage.className = ok ? 'ok' : 'ready';
+    }
+    if(state==='blink'){
+      const left = 1 - (Date.now() - barStart) / BLINK_TIMEOUT_MS;
+      $('timebar').firstElementChild.style.transform = 'scaleX(' + Math.max(0, left) + ')';
     }
   }catch(e){ console.error(e); }
   setTimeout(loop, (state==='idle' || state==='blink') ? 60 : 350);
@@ -348,44 +411,40 @@ function handleFrame(det){
     return;
   }
   noFaceSince = 0;
-  const ratio = det.detection.box.width / video.videoWidth;
-  if(ratio < MIN_FACE_RATIO){
-    $('msg').textContent = 'เข้ามาใกล้กล้องอีกนิด';
-    $('sub').textContent = '';
-    return;
+  if(det.detection.box.width / video.videoWidth < MIN_FACE_RATIO){
+    setMsg('เข้ามาใกล้อีกนิด', 'ให้หน้าเต็มวงกลม'); return;
   }
   const ear = (eyeRatio(det.landmarks.getLeftEye()) + eyeRatio(det.landmarks.getRightEye())) / 2;
 
   if(state==='idle'){
     state = 'blink';
-    blink = { start: now, base: ear, closed: false, frames: 0 };
+    blink = { start: now, closed: false, frames: 0 };
     stage.className = 'blink';
-    $('msg').textContent = '👁️ หลับตาแป๊บนึง แล้วลืมตา';
-    $('sub').textContent = '';
+    setMsg(icon('eye') + 'หลับตาแป๊บนึง', 'แล้วลืมตา เพื่อยืนยันว่าเป็นคนจริง');
+    setBar(true);
     return;
   }
   if(state==='blink'){
     blink.frames++;
-    // ค่าตอนลืมตา = ค่าสูงช่วงบน (75%) ของ 20 เฟรมล่าสุด — ทดสอบกับคลิปจริงบน iPhone:
+    // ค่าตอนลืมตา = ค่าช่วงบน (75%) ของ 20 เฟรมล่าสุด — ทดสอบกับคลิปจริงบน iPhone:
     // หลับตาแล้วค่าลดแค่ ~8-10% จึงจับที่ลดลง >= 6% อย่างน้อย 2 ใน 3 เฟรม แล้วลืมตากลับ
     const H = blink.hist || (blink.hist = []);
     let base = ear;
     if(H.length >= 4){ const s = H.slice(-20).sort((x,y)=>x-y); base = s[Math.floor(s.length*0.75)]; }
-    if(DEBUG) $('sub').textContent = 'EAR ' + ear.toFixed(3) + ' / ลืมตา ' + base.toFixed(3) + ' / ต่ำสุด ' + (blink.min=Math.min(blink.min||9,ear)).toFixed(3) + (blink.closed?' / หลับ':'');
+    if(DEBUG) $('sub').textContent = 'EAR ' + ear.toFixed(3) + ' / ลืมตา ' + base.toFixed(3) + (blink.closed?' / หลับ':'');
     if(H.length >= 4){
       if(!blink.closed){
         blink.flags = (blink.flags || []).concat(ear < base*0.94).slice(-3);
         if(blink.flags.filter(Boolean).length >= 2) blink.closed = true;
       }else if(ear > base*0.97){
-        doScan();   // ลืมตากลับมาแล้ว = กระพริบครบ
-        return;
+        doScan(); return;   // ลืมตากลับมาแล้ว = ครบ
       }
     }
     H.push(ear); if(H.length > 40) H.shift();
     if(now - blink.start > BLINK_TIMEOUT_MS){
-      $('msg').textContent = 'ยังไม่เห็นการกระพริบตา';
-      if(!DEBUG) $('sub').textContent = 'ลองใหม่: หลับตาสนิทครึ่งวินาที แล้วลืมตา';
-      blink = { start: now, base: ear, closed: false, frames: 0 };
+      setMsg(icon('eye') + 'หลับตาให้สนิทขึ้น', 'หลับตาครึ่งวินาที แล้วลืมตา');
+      blink = { start: now, closed: false, frames: 0 };
+      setBar(true);
     }
   }
 }
@@ -397,7 +456,6 @@ function snapshot(){
   c.getContext('2d').drawImage(video, 0, 0, w, h);
   return c.toDataURL('image/jpeg', 0.7);
 }
-
 async function getDescriptor(tries=4){
   const list = [];
   for(let i=0;i<tries && list.length<2;i++){
@@ -413,51 +471,60 @@ async function getDescriptor(tries=4){
 /* ---------- สแกน ---------- */
 async function doScan(){
   state = 'checking';
-  stage.className = 'ready';
-  $('msg').textContent = 'กำลังตรวจสอบ...';
-  $('sub').textContent = '';
+  clearTimeout(scanTimer);
+  stage.className = 'ready busy';
+  setMsg('กำลังตรวจสอบ...', ''); setBar(false);
   const descriptor = await getDescriptor();
-  if(!descriptor){ showResult(false,'ไม่เห็นใบหน้าชัด','','ลองใหม่อีกครั้ง'); return; }
+  if(!descriptor){ stage.classList.remove('busy'); showResult('bad', 'ไม่เห็นใบหน้าชัด', '', 'ยืนตรง ๆ ให้แสงส่องหน้า แล้วลองใหม่'); return; }
   const payload = { action:'scan', key:KIOSK_KEY, branch:BRANCH, descriptor, photo:snapshot(), clientTime:Date.now() };
+  stopCamera();
   try{
     const r = await api(payload);
     if(r.ok){
-      if(r.duplicate) showResult(true, r.name, r.type + ' ไปแล้ว', 'เมื่อ ' + r.time + ' น.');
+      if(r.duplicate) showResult('ok', r.name, r.type + 'ไปแล้ว', 'บันทึกไว้เมื่อ ' + r.time + ' น. ไม่ต้องสแกนซ้ำ', r.type==='เข้างาน'?'in':'out');
       else{
-        let detail = 'เวลา ' + r.time + ' น.';
-        if(r.late > 0) detail += ' · สาย ' + r.late + ' นาที';
-        if(r.note) detail += ' · ' + r.note;
-        showResult(true, r.name, r.type === 'เข้างาน' ? '🟢 เข้างาน' : '🔵 ออกงาน', detail);
+        let pill = (r.type === 'เข้างาน' ? 'เข้างาน ' : 'ออกงาน ') + r.time + ' น.';
+        let cls = r.type === 'เข้างาน' ? 'in' : 'out', detail = '';
+        if(r.late > 0){ cls = 'late'; detail = 'สาย ' + r.late + ' นาที'; }
+        else if(r.type === 'เข้างาน') detail = 'ตรงเวลา';
+        if(r.note) detail += (detail ? ' · ' : '') + r.note;
+        showResult('ok', r.name, pill, detail, cls);
       }
     }else if(r.reason === 'unknown'){
-      showResult(false, 'ไม่รู้จักใบหน้านี้', '', 'ถ้าเป็นพนักงาน ให้แจ้งเจ้าของร้าน');
+      showResult('bad', 'ไม่รู้จักใบหน้านี้', '', 'ถ้าเป็นพนักงาน ให้แจ้งเจ้าของร้าน');
     }else if(r.reason === 'ambiguous'){
-      showResult(false, 'ยังไม่แน่ใจว่าเป็นใคร', '', 'ยืนตรง ๆ ใกล้กล้องแล้วลองใหม่');
+      showResult('bad', 'ยังไม่แน่ใจว่าเป็นใคร', '', 'ยืนตรง ๆ ใกล้กล้อง แล้วลองใหม่');
     }else{
-      showResult(false, 'บันทึกไม่สำเร็จ', '', r.error || '');
+      showResult('bad', 'บันทึกไม่สำเร็จ', '', r.error || '');
     }
   }catch(e){
-    // เน็ตหลุด: เก็บไว้ในเครื่องก่อน ส่งทีหลัง
-    enqueue(payload);
-    showResult(true, 'บันทึกไว้ในเครื่องแล้ว', 'อินเทอร์เน็ตขัดข้อง', 'ระบบจะส่งให้เองเมื่อเน็ตกลับมา');
+    enqueue(payload);   // เน็ตหลุด: เก็บไว้ในเครื่องก่อน ส่งทีหลัง
+    showResult('wait', 'บันทึกไว้ในเครื่องแล้ว', '', 'อินเทอร์เน็ตขัดข้อง ระบบจะส่งให้เองเมื่อเน็ตกลับมา (ใช้เวลาตามที่สแกนจริง)');
   }
 }
 
-function showResult(ok, name, type, detail){
+function showResult(kind, name, pill, detail, pillCls){
   state = 'result';
-  stage.className = ok ? 'ok' : 'bad';
-  $('rIcon').textContent = ok ? '✅' : '❌';
+  stopCamera();
+  $('rIcon').className = kind;
+  $('rIcon').innerHTML = icon(kind==='ok' ? 'check' : kind==='bad' ? 'x' : 'cloud');
   $('rName').textContent = name;
-  $('rType').textContent = type;
+  $('rPill').textContent = pill; $('rPill').className = pillCls || ''; $('rPill').hidden = !pill;
   $('rDetail').textContent = detail;
-  $('result').hidden = false;
-  beep(ok);
-  setTimeout(()=>{ $('result').hidden = true; if(state==='result') goSleep(); }, RESULT_SHOW_MS);
+  $('rRetry').hidden = kind !== 'bad';
+  show('result');
+  beep(kind !== 'bad');
+  clearTimeout(resultTimer);
+  resultTimer = setTimeout(()=>{ if(state==='result') goSleep(); }, kind==='bad' ? RESULT_BAD_MS : RESULT_OK_MS);
 }
+$('rRetry').onclick = async ()=>{
+  clearTimeout(resultTimer);
+  try{ await startCamera(); }catch(e){ goSleep(); return; }
+  startScan();
+};
 
 /* ---------- ติดต่อ Google Sheet ---------- */
 async function api(body){
-  if(API_URL.startsWith('PASTE')) throw new Error('ยังไม่ได้ใส่ API_URL');
   const ctrl = new AbortController();
   const t = setTimeout(()=>ctrl.abort(), 25000);
   try{
@@ -471,7 +538,7 @@ async function api(body){
 const QKEY = 'attendance_queue_v1';
 function readQ(){ try{ return JSON.parse(localStorage.getItem(QKEY)||'[]'); }catch(e){ return []; } }
 function writeQ(q){ try{ localStorage.setItem(QKEY, JSON.stringify(q.slice(-60))); }catch(e){} showQ(); }
-function showQ(){ const n = readQ().length; $('queue').textContent = n ? ('⏳ รอส่ง ' + n + ' รายการ') : ''; }
+function showQ(){ const n = readQ().length; $('queue').textContent = n ? ('รอส่งเข้าระบบ ' + n + ' รายการ (เน็ตหลุด)') : ''; }
 function enqueue(p){ const q = readQ(); q.push(Object.assign({}, p, {queued:true})); writeQ(q); }
 let flushing = false;
 async function flushQueue(){
@@ -487,54 +554,74 @@ async function flushQueue(){
 window.addEventListener('online', flushQueue);
 showQ();
 
-/* ---------- หน้าเจ้าของร้าน ---------- */
-let adminTaps = 0;
-$('adminBtn').onclick = ()=>{
-  if(state==='checking') return;
-  state = 'admin';
-  clearTimeout(sleepTimer); clearTimeout(scanTimer);
-  $('sleep').hidden = true;
-  $('adminBtn').hidden = true;
-  $('admin').hidden = false; $('pinBox').hidden = false; $('adminBody').hidden = true;
-  $('pinInput').value = ''; setTimeout(()=>$('pinInput').focus(), 100);
-};
-$('pinCancel').onclick = closeAdmin;
-$('adminClose').onclick = closeAdmin;
-function closeAdmin(){
-  adminPin=''; $('admin').hidden = true; $('adminBtn').hidden = false;
-  $('stage').parentNode !== $('app') && $('app').insertBefore(stage, $('msg'));
-  $('regStatus').textContent = ''; $('regBar').hidden = true;
-  goSleep();
+/* ---------- เจ้าของร้าน: ใส่รหัส ---------- */
+let pinBuf = '';
+(function buildPad(){
+  const keys = ['1','2','3','4','5','6','7','8','9','ok','0','del'];
+  keys.forEach(k=>{
+    const b = document.createElement('button');
+    if(k==='del'){ b.className = 't'; b.innerHTML = icon('back'); b.style.fontSize = '26px'; b.setAttribute('aria-label','ลบ'); }
+    else if(k==='ok'){ b.className = 't'; b.textContent = 'ตกลง'; }
+    else b.textContent = k;
+    b.onclick = ()=>{
+      if(k==='del') pinBuf = pinBuf.slice(0,-1);
+      else if(k==='ok') return submitPin();
+      else if(pinBuf.length < 8) pinBuf += k;
+      drawDots();
+    };
+    $('pad').append(b);
+  });
+})();
+function drawDots(){
+  const n = Math.max(4, pinBuf.length);
+  $('dots').innerHTML = '';
+  for(let i=0;i<n;i++){ const s = document.createElement('span'); if(i < pinBuf.length) s.className = 'on'; $('dots').append(s); }
 }
-
-$('pinOk').onclick = async ()=>{
-  const pin = $('pinInput').value.trim();
-  if(!pin) return;
-  $('pinOk').disabled = true;
+$('gear').onclick = ()=>{
+  if(state==='checking') return;
+  clearTimeout(scanTimer); clearTimeout(resultTimer);
+  stopCamera();
+  state = 'admin';
+  pinBuf = ''; drawDots();
+  $('pinBox').hidden = false; $('adminBody').hidden = true;
+  $('gear').hidden = true; $('admin').hidden = false;
+};
+async function submitPin(){
+  if(!pinBuf) return;
   try{
-    const r = await api({action:'employees', pin});
-    if(!r.ok){ alert(r.error || 'PIN ไม่ถูกต้อง'); return; }
-    adminPin = pin;
+    const r = await api({action:'employees', pin:pinBuf});
+    if(!r.ok){
+      pinBuf = ''; drawDots();
+      $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
+      return;
+    }
+    adminPin = pinBuf; pinBuf = '';
     $('pinBox').hidden = true; $('adminBody').hidden = false;
     $('camSlot').insertBefore(stage, $('camHint')); stage.className = 'ready';
-    try{ if(!video.srcObject) await startCamera(); }catch(e){ $('camHint').textContent = '❌ เปิดกล้องไม่ได้: ' + e.message; }
     renderEmployees(r.employees);
+    try{ await startCamera(); }catch(e){ $('camHint').textContent = 'เปิดกล้องไม่ได้: ' + e.message; }
   }catch(e){ alert('ติดต่อระบบไม่ได้: ' + e.message); }
-  finally{ $('pinOk').disabled = false; }
+}
+$('adminClose').onclick = ()=>{
+  adminPin = ''; $('admin').hidden = true; $('gear').hidden = false;
+  if(stage.parentNode !== $('scan')) $('scan').insertBefore(stage, $('msg'));
+  $('regStatus').textContent = ''; $('regBar').hidden = true;
+  goSleep();
 };
 
 function renderEmployees(list){
   const box = $('empList');
-  if(!list.length){ box.textContent = 'ยังไม่มีพนักงาน'; return; }
-  box.innerHTML = '';
+  $('empTitle').textContent = 'พนักงาน ' + list.length + ' คน';
+  if(!list.length){ box.className = 'empty'; box.textContent = 'ยังไม่มีพนักงาน — ลงทะเบียนหน้าคนแรกด้านบน'; return; }
+  box.className = ''; box.innerHTML = '';
   list.forEach(e=>{
     const row = document.createElement('div'); row.className = 'emp';
     const info = document.createElement('div');
-    info.innerHTML = '<b></b><br><small></small>';
+    info.innerHTML = '<b></b><small></small>';
     info.querySelector('b').textContent = e.name + (e.active ? '' : ' (ปิดใช้งาน)');
     info.querySelector('small').textContent = e.branch + ' · ' + e.start + '–' + e.end + ' · รูปหน้า ' + e.samples + ' รูป';
-    const del = document.createElement('button'); del.className = 'btn red small'; del.textContent = 'ลบ';
-    del.style.flex = '0 0 auto';
+    const del = document.createElement('button'); del.className = 'btn danger sm'; del.innerHTML = icon('trash');
+    del.setAttribute('aria-label', 'ลบ ' + e.name);
     del.onclick = async ()=>{
       if(!confirm('ลบ "' + e.name + '" ออกจากระบบ?\n(ประวัติการลงเวลาเดิมยังอยู่ในชีท)')) return;
       const r = await api({action:'delete', pin:adminPin, name:e.name});
@@ -551,14 +638,15 @@ async function refreshEmployees(){
 
 $('regBtn').onclick = async ()=>{
   const name = $('regName').value.trim();
-  if(!name) return alert('กรุณาใส่ชื่อพนักงาน');
+  if(!name){ $('regStatus').textContent = 'ใส่ชื่อพนักงานก่อน'; $('regName').focus(); return; }
   const status = $('regStatus'), btn = $('regBtn');
+  status.style.color = '';
   btn.disabled = true; regBusy = true;
   $('regBar').hidden = false; $('regBar').firstElementChild.style.width = '0';
   const samples = []; let photo = '';
   const need = 6, started = Date.now();
   while(samples.length < need && Date.now() - started < 20000){
-    status.textContent = '📸 กำลังถ่าย ' + samples.length + '/' + need + ' — หันหน้าซ้าย-ขวาช้า ๆ';
+    status.textContent = 'กำลังถ่าย ' + samples.length + '/' + need + ' — หันหน้าซ้าย–ขวาช้า ๆ';
     $('regBar').firstElementChild.style.width = Math.round(samples.length/need*100) + '%';
     const r = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks().withFaceDescriptor();
     if(r && r.detection.box.width / video.videoWidth >= MIN_FACE_RATIO){
@@ -568,7 +656,7 @@ $('regBtn').onclick = async ()=>{
     }
   }
   if(samples.length < 3){
-    status.textContent = '❌ เห็นหน้าไม่ชัดพอ ลองยืนใกล้กล้องและให้แสงสว่างพอ';
+    status.textContent = 'เห็นหน้าไม่ชัดพอ ลองยืนใกล้กล้องและให้แสงสว่างพอ';
     btn.disabled = false; regBusy = false; $('regBar').hidden = true; return;
   }
   $('regBar').firstElementChild.style.width = '100%';
@@ -577,16 +665,21 @@ $('regBtn').onclick = async ()=>{
     const r = await api({ action:'register', pin:adminPin, name, branch:$('regBranch').value.trim()||BRANCH,
       start:$('regStart').value||'08:30', end:$('regEnd').value||'17:30', descriptors:samples, photo });
     if(r.ok){
-      status.textContent = '✅ บันทึกหน้า "' + name + '" แล้ว (' + r.samples + ' รูป) — ลองสแกนทดสอบได้เลย';
+      status.textContent = 'บันทึกหน้า "' + name + '" แล้ว (' + r.samples + ' รูป) — ปิดหน้านี้แล้วลองสแกนได้เลย';
+      status.style.color = 'var(--green)';
       $('regName').value = '';
       refreshEmployees();
-    }else status.textContent = '❌ ' + (r.error || 'บันทึกไม่สำเร็จ');
-  }catch(e){ status.textContent = '❌ ติดต่อระบบไม่ได้: ' + e.message; }
+    }else{ status.textContent = r.error || 'บันทึกไม่สำเร็จ'; status.style.color = 'var(--red)'; }
+  }catch(e){ status.textContent = 'ติดต่อระบบไม่ได้: ' + e.message; status.style.color = 'var(--red)'; }
   btn.disabled = false; regBusy = false;
 };
 
+/* ---------- เปิดได้แม้ไม่มีเน็ต: เก็บหน้าเว็บ + ระบบจำหน้าไว้ในเครื่อง ---------- */
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw', e));
+}
 
-loadModels().catch(e=>{ $('startNote').textContent = '❌ โหลดระบบไม่สำเร็จ: ' + (e.message||e); });
+loadModels().catch(e=>{ $('startNote').textContent = 'โหลดระบบไม่สำเร็จ: ' + (e.message||e) + ' — ตรวจอินเทอร์เน็ตแล้วเปิดใหม่'; });
 </script>
 </body>
 </html>
