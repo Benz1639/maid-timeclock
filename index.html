@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ลงเวลา">
+<title>ลงเวลาแม่บ้าน</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#1a1d24; --text:#f4f5f7; --muted:#9aa0ab;
+    --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --accent:#3b82f6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",Tahoma,sans-serif;overflow:hidden}
+  #app{display:flex;flex-direction:column;align-items:center;height:100%;padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+  header{text-align:center;width:100%}
+  #branch{font-size:18px;color:var(--muted)}
+  #clock{font-size:64px;font-weight:700;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
+  #date{font-size:18px;color:var(--muted)}
+  #stage{position:relative;width:min(80vw,46vh);aspect-ratio:1;margin:18px 0;border-radius:50%;overflow:hidden;
+    border:6px solid #2a2f3a;transition:border-color .2s;background:#000}
+  #stage.ready{border-color:var(--accent)}
+  #stage.blink{border-color:var(--warn)}
+  #stage.ok{border-color:var(--ok)}
+  #stage.bad{border-color:var(--bad)}
+  video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #msg{font-size:30px;font-weight:700;text-align:center;min-height:42px}
+  #sub{font-size:18px;color:var(--muted);text-align:center;min-height:26px;margin-top:6px}
+  #queue{position:fixed;left:12px;bottom:12px;font-size:14px;color:var(--warn)}
+  #adminBtn{position:fixed;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;border:0;
+    background:transparent;color:#444b57;font-size:24px}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:24px;text-align:center;z-index:10}
+  #start{background:var(--bg)}
+  #start button,.btn{font:inherit;font-size:22px;font-weight:700;border:0;border-radius:14px;padding:16px 28px;
+    background:var(--accent);color:#fff}
+  .btn.gray{background:#374151}
+  .btn.red{background:var(--bad)}
+  .btn.small{font-size:16px;padding:10px 16px}
+  #result{background:rgba(0,0,0,.88)}
+  #result .icon{font-size:110px;line-height:1}
+  #result .name{font-size:40px;font-weight:800;margin-top:12px}
+  #result .type{font-size:30px;margin-top:8px}
+  #result .detail{font-size:22px;color:var(--muted);margin-top:8px}
+  #admin{background:var(--bg);justify-content:flex-start;overflow:auto}
+  #admin h2{margin:8px 0 16px}
+  .card{background:var(--panel);border-radius:14px;padding:16px;width:min(560px,100%);margin-bottom:14px;text-align:left}
+  .card label{display:block;font-size:15px;color:var(--muted);margin:10px 0 4px}
+  .card input,.card select{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #333a46;
+    background:#0f1115;color:var(--text)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row>*{flex:1}
+  .emp{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f3a}
+  .emp:last-child{border-bottom:0}
+  .emp small{color:var(--muted)}
+  #pinBox input{font-size:32px;text-align:center;letter-spacing:10px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div id="branch"></div>
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+  </header>
+  <div id="stage"><video id="video" autoplay muted playsinline></video></div>
+  <div id="msg">กำลังโหลด...</div>
+  <div id="sub"></div>
+  <div id="queue"></div>
+  <button id="adminBtn" aria-label="ตั้งค่า">⚙</button>
+</div>
+
+<!-- หน้าเริ่มต้น (iPhone ต้องแตะก่อน จึงเปิดกล้อง/เสียงได้) -->
+<div id="start" class="overlay">
+  <div style="font-size:72px">🕘</div>
+  <h1 style="margin:10px 0 6px">ระบบลงเวลาแม่บ้าน</h1>
+  <p id="startNote" style="color:var(--muted);font-size:18px">กำลังโหลดระบบจดจำใบหน้า...</p>
+  <button id="startBtn" disabled>แตะเพื่อเริ่มใช้งาน</button>
+</div>
+
+<!-- ผลการสแกน -->
+<div id="result" class="overlay" hidden>
+  <div class="icon" id="rIcon">✅</div>
+  <div class="name" id="rName"></div>
+  <div class="type" id="rType"></div>
+  <div class="detail" id="rDetail"></div>
+</div>
+
+<!-- หน้าเจ้าของร้าน -->
+<div id="admin" class="overlay" hidden>
+  <h2>⚙ หน้าเจ้าของร้าน</h2>
+
+  <div class="card" id="pinBox">
+    <label>ใส่รหัสแอดมิน (PIN)</label>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off">
+    <div class="row" style="margin-top:12px">
+      <button class="btn gray" id="pinCancel">ยกเลิก</button>
+      <button class="btn" id="pinOk">เข้าสู่ระบบ</button>
+    </div>
+  </div>
+
+  <div id="adminBody" hidden style="width:min(560px,100%)">
+    <div class="card">
+      <b>➕ ลงทะเบียนใบหน้าพนักงาน</b>
+      <label>ชื่อพนักงาน (ถ้าชื่อซ้ำของเดิม = ถ่ายหน้าเพิ่มให้คนเดิม)</label>
+      <input id="regName" placeholder="เช่น ป้าสมศรี">
+      <div class="row">
+        <div><label>เวลาเข้างาน</label><input id="regStart" type="time" value="08:30"></div>
+        <div><label>เวลาเลิกงาน</label><input id="regEnd" type="time" value="17:30"></div>
+      </div>
+      <label>สาขา</label>
+      <input id="regBranch">
+      <p style="color:var(--muted);font-size:15px">ให้พนักงานยืนหน้ากล้อง แล้วหันหน้าซ้าย-ขวาช้า ๆ ระหว่างถ่าย (ใช้เวลาประมาณ 5 วินาที)</p>
+      <button class="btn" id="regBtn" style="width:100%">เริ่มถ่ายหน้า</button>
+      <div id="regStatus" style="margin-top:10px;font-size:18px"></div>
+    </div>
+
+    <div class="card">
+      <b>👥 พนักงานที่ลงทะเบียนแล้ว</b>
+      <div id="empList" style="margin-top:8px">กำลังโหลด...</div>
+    </div>
+
+    <button class="btn gray" id="adminClose" style="width:100%">ปิดหน้าเจ้าของร้าน กลับไปหน้าลงเวลา</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script>
+/* ================== ตั้งค่า ==================
+   ถ้าเปิดหน้านี้จาก Google Apps Script ระบบใส่ค่าให้เอง ไม่ต้องแก้
+   ถ้าเอาไฟล์นี้ไปวางเว็บอื่น ให้แก้ 2 บรรทัดนี้ */
+const API_URL   = 'https://script.google.com/macros/s/AKfycby6vTiR1Odh8NhSNWP-AQ814qCfU1dgE0i1goZyLZ-Fhs33ZSB2cuArJ0i_OKFlMUR88A/exec';
+const KIOSK_KEY = (function(){
+  // รหัสเครื่องมาจากท้ายลิงก์ ?k=... แล้วจำไว้ในเครื่อง (ไม่เก็บในหน้าเว็บสาธารณะ)
+  const k = new URLSearchParams(location.search).get('k');
+  if (k) localStorage.setItem('kioskKey', k);
+  return localStorage.getItem('kioskKey') || '';
+})();
+let BRANCH      = '__BRANCH__';
+/* ============================================ */
+
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+const BLINK_TIMEOUT_MS = 8000;   // ต้องกระพริบตาภายในกี่ ms
+const MIN_FACE_RATIO   = 0.22;   // หน้าต้องใหญ่อย่างน้อยกี่ % ของภาพ (ยืนใกล้พอ)
+const RESULT_SHOW_MS   = 3500;
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('branch')) BRANCH = qs.get('branch');
+if (!BRANCH || BRANCH.startsWith('__')) BRANCH = 'สาขาหลัก';
+
+const $ = id => document.getElementById(id);
+const video = $('video'), stage = $('stage');
+let detOpts, state = 'loading', blink = null, noFaceSince = 0;
+let adminPin = '', audioCtx = null;
+
+/* ---------- นาฬิกา ---------- */
+function tick(){
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  $('date').textContent = d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+setInterval(tick, 1000); tick();
+$('branch').textContent = '📍 ' + BRANCH;
+$('regBranch').value = BRANCH;
+
+/* ---------- เสียง ---------- */
+function beep(ok){
+  try{
+    if(!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = ok ? 880 : 220; o.type = 'sine';
+    g.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (ok?0.25:0.6));
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (ok?0.25:0.6));
+  }catch(e){}
+}
+
+/* ---------- ให้จอไม่ดับ ---------- */
+let wakeLock = null;
+async function keepAwake(){
+  try{ if('wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); } }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') keepAwake(); });
+
+/* ---------- โหลดโมเดล ---------- */
+async function loadModels(){
+  if(!window.faceapi){ $('startNote').textContent = '❌ โหลดระบบจดจำใบหน้าไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; return; }
+  try{
+    await faceapi.tf.setBackend('webgl'); await faceapi.tf.ready();
+  }catch(e){ /* ใช้ backend อื่นอัตโนมัติ */ }
+  await Promise.all([
+    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+  ]);
+  detOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+  $('startNote').textContent = 'พร้อมใช้งาน';
+  $('startBtn').disabled = false;
+}
+
+/* ---------- เปิดกล้อง ---------- */
+async function startCamera(){
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video:{ facingMode:'user', width:{ideal:640}, height:{ideal:640} }, audio:false
+  });
+  video.srcObject = stream;
+  await video.play();
+}
+
+$('startBtn').onclick = async ()=>{
+  try{
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  }catch(e){}
+  try{
+    await startCamera();
+  }catch(e){
+    $('startNote').textContent = '❌ เปิดกล้องไม่ได้: ' + (e.message||e) + ' — ตรวจว่าอนุญาตให้ใช้กล้องแล้ว';
+    return;
+  }
+  keepAwake();
+  $('start').hidden = true;
+  setIdle();
+  loop();
+  flushQueue();
+  setInterval(flushQueue, 30000);
+};
+
+/* ---------- ตรวจการกระพริบตา ---------- */
+function eyeRatio(p){
+  const d = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+  return (d(p[1],p[5]) + d(p[2],p[4])) / (2 * d(p[0],p[3]));
+}
+
+function setIdle(){
+  state = 'idle'; blink = null;
+  stage.className = 'ready';
+  $('msg').textContent = 'ยืนหน้ากล้องเพื่อลงเวลา';
+  $('sub').textContent = 'มองกล้อง แล้วกระพริบตา 1 ครั้ง';
+}
+
+async function loop(){
+  try{
+    if((state==='idle' || state==='blink') && video.readyState >= 2){
+      const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
+      handleFrame(det);
+    }
+  }catch(e){ console.error(e); }
+  setTimeout(loop, 60);
+}
+
+function handleFrame(det){
+  const now = Date.now();
+  if(!det){
+    if(state==='blink'){
+      if(!noFaceSince) noFaceSince = now;
+      if(now - noFaceSince > 1500) setIdle();
+    }
+    return;
+  }
+  noFaceSince = 0;
+  const ratio = det.detection.box.width / video.videoWidth;
+  if(ratio < MIN_FACE_RATIO){
+    $('msg').textContent = 'เข้ามาใกล้กล้องอีกนิด';
+    $('sub').textContent = '';
+    return;
+  }
+  const ear = (eyeRatio(det.landmarks.getLeftEye()) + eyeRatio(det.landmarks.getRightEye())) / 2;
+
+  if(state==='idle'){
+    state = 'blink';
+    blink = { start: now, base: ear, closed: false, frames: 0 };
+    stage.className = 'blink';
+    $('msg').textContent = '👁️ กระพริบตา 1 ครั้ง';
+    $('sub').textContent = '';
+    return;
+  }
+  if(state==='blink'){
+    blink.frames++;
+    if(!blink.closed){
+      // ค่าเฉลี่ยตอนลืมตา
+      if(ear > blink.base*0.9) blink.base = blink.base*0.85 + ear*0.15;
+      if(blink.frames > 3 && ear < blink.base*0.70 && ear < 0.27) blink.closed = true;
+    }else if(ear > blink.base*0.85){
+      // ลืมตากลับมาแล้ว = กระพริบครบ
+      doScan();
+      return;
+    }
+    if(now - blink.start > BLINK_TIMEOUT_MS){
+      $('msg').textContent = 'ยังไม่เห็นการกระพริบตา';
+      $('sub').textContent = 'ลองใหม่: มองกล้องตรง ๆ แล้วกระพริบตาช้า ๆ';
+      blink = { start: now, base: ear, closed: false, frames: 0 };
+    }
+  }
+}
+
+/* ---------- ถ่ายรูปเก็บหลักฐาน ---------- */
+function snapshot(){
+  const w = 360, h = Math.round(w * video.videoHeight / video.videoWidth);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(video, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+
+async function getDescriptor(tries=4){
+  const list = [];
+  for(let i=0;i<tries && list.length<2;i++){
+    const r = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks().withFaceDescriptor();
+    if(r) list.push(r.descriptor);
+  }
+  if(!list.length) return null;
+  const out = new Array(128).fill(0);
+  list.forEach(d=>{ for(let i=0;i<128;i++) out[i]+=d[i]/list.length; });
+  return out.map(v=>Math.round(v*10000)/10000);
+}
+
+/* ---------- สแกน ---------- */
+async function doScan(){
+  state = 'checking';
+  stage.className = 'ready';
+  $('msg').textContent = 'กำลังตรวจสอบ...';
+  $('sub').textContent = '';
+  const descriptor = await getDescriptor();
+  if(!descriptor){ showResult(false,'ไม่เห็นใบหน้าชัด','','ลองใหม่อีกครั้ง'); return; }
+  const payload = { action:'scan', key:KIOSK_KEY, branch:BRANCH, descriptor, photo:snapshot(), clientTime:Date.now() };
+  try{
+    const r = await api(payload);
+    if(r.ok){
+      if(r.duplicate) showResult(true, r.name, r.type + ' ไปแล้ว', 'เมื่อ ' + r.time + ' น.');
+      else{
+        let detail = 'เวลา ' + r.time + ' น.';
+        if(r.late > 0) detail += ' · สาย ' + r.late + ' นาที';
+        if(r.note) detail += ' · ' + r.note;
+        showResult(true, r.name, r.type === 'เข้างาน' ? '🟢 เข้างาน' : '🔵 ออกงาน', detail);
+      }
+    }else if(r.reason === 'unknown'){
+      showResult(false, 'ไม่รู้จักใบหน้านี้', '', 'ถ้าเป็นพนักงาน ให้แจ้งเจ้าของร้าน');
+    }else if(r.reason === 'ambiguous'){
+      showResult(false, 'ยังไม่แน่ใจว่าเป็นใคร', '', 'ยืนตรง ๆ ใกล้กล้องแล้วลองใหม่');
+    }else{
+      showResult(false, 'บันทึกไม่สำเร็จ', '', r.error || '');
+    }
+  }catch(e){
+    // เน็ตหลุด: เก็บไว้ในเครื่องก่อน ส่งทีหลัง
+    enqueue(payload);
+    showResult(true, 'บันทึกไว้ในเครื่องแล้ว', 'อินเทอร์เน็ตขัดข้อง', 'ระบบจะส่งให้เองเมื่อเน็ตกลับมา');
+  }
+}
+
+function showResult(ok, name, type, detail){
+  state = 'result';
+  stage.className = ok ? 'ok' : 'bad';
+  $('rIcon').textContent = ok ? '✅' : '❌';
+  $('rName').textContent = name;
+  $('rType').textContent = type;
+  $('rDetail').textContent = detail;
+  $('result').hidden = false;
+  beep(ok);
+  setTimeout(()=>{ $('result').hidden = true; if(state==='result') setIdle(); }, RESULT_SHOW_MS);
+}
+
+/* ---------- ติดต่อ Google Sheet ---------- */
+async function api(body){
+  if(API_URL.startsWith('PASTE')) throw new Error('ยังไม่ได้ใส่ API_URL');
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), 25000);
+  try{
+    const res = await fetch(API_URL, { method:'POST', body: JSON.stringify(body), signal: ctrl.signal });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }finally{ clearTimeout(t); }
+}
+
+/* ---------- คิวออฟไลน์ ---------- */
+const QKEY = 'attendance_queue_v1';
+function readQ(){ try{ return JSON.parse(localStorage.getItem(QKEY)||'[]'); }catch(e){ return []; } }
+function writeQ(q){ try{ localStorage.setItem(QKEY, JSON.stringify(q.slice(-60))); }catch(e){} showQ(); }
+function showQ(){ const n = readQ().length; $('queue').textContent = n ? ('⏳ รอส่ง ' + n + ' รายการ') : ''; }
+function enqueue(p){ const q = readQ(); q.push(Object.assign({}, p, {queued:true})); writeQ(q); }
+let flushing = false;
+async function flushQueue(){
+  if(flushing) return; flushing = true;
+  try{
+    let q = readQ();
+    while(q.length){
+      try{ await api(q[0]); }catch(e){ break; }
+      q.shift(); writeQ(q);
+    }
+  }finally{ flushing = false; showQ(); }
+}
+window.addEventListener('online', flushQueue);
+showQ();
+
+/* ---------- หน้าเจ้าของร้าน ---------- */
+let adminTaps = 0;
+$('adminBtn').onclick = ()=>{
+  if(state==='checking') return;
+  state = 'admin';
+  $('admin').hidden = false; $('pinBox').hidden = false; $('adminBody').hidden = true;
+  $('pinInput').value = ''; setTimeout(()=>$('pinInput').focus(), 100);
+};
+$('pinCancel').onclick = closeAdmin;
+$('adminClose').onclick = closeAdmin;
+function closeAdmin(){ adminPin=''; $('admin').hidden = true; setIdle(); }
+
+$('pinOk').onclick = async ()=>{
+  const pin = $('pinInput').value.trim();
+  if(!pin) return;
+  $('pinOk').disabled = true;
+  try{
+    const r = await api({action:'employees', pin});
+    if(!r.ok){ alert(r.error || 'PIN ไม่ถูกต้อง'); return; }
+    adminPin = pin;
+    $('pinBox').hidden = true; $('adminBody').hidden = false;
+    renderEmployees(r.employees);
+  }catch(e){ alert('ติดต่อระบบไม่ได้: ' + e.message); }
+  finally{ $('pinOk').disabled = false; }
+};
+
+function renderEmployees(list){
+  const box = $('empList');
+  if(!list.length){ box.textContent = 'ยังไม่มีพนักงาน'; return; }
+  box.innerHTML = '';
+  list.forEach(e=>{
+    const row = document.createElement('div'); row.className = 'emp';
+    const info = document.createElement('div');
+    info.innerHTML = '<b></b><br><small></small>';
+    info.querySelector('b').textContent = e.name + (e.active ? '' : ' (ปิดใช้งาน)');
+    info.querySelector('small').textContent = e.branch + ' · ' + e.start + '–' + e.end + ' · รูปหน้า ' + e.samples + ' รูป';
+    const del = document.createElement('button'); del.className = 'btn red small'; del.textContent = 'ลบ';
+    del.style.flex = '0 0 auto';
+    del.onclick = async ()=>{
+      if(!confirm('ลบ "' + e.name + '" ออกจากระบบ?\n(ประวัติการลงเวลาเดิมยังอยู่ในชีท)')) return;
+      const r = await api({action:'delete', pin:adminPin, name:e.name});
+      if(!r.ok) return alert(r.error);
+      refreshEmployees();
+    };
+    row.append(info, del); box.append(row);
+  });
+}
+async function refreshEmployees(){
+  const r = await api({action:'employees', pin:adminPin});
+  if(r.ok) renderEmployees(r.employees);
+}
+
+$('regBtn').onclick = async ()=>{
+  const name = $('regName').value.trim();
+  if(!name) return alert('กรุณาใส่ชื่อพนักงาน');
+  const status = $('regStatus'), btn = $('regBtn');
+  btn.disabled = true;
+  const samples = []; let photo = '';
+  const need = 6, started = Date.now();
+  while(samples.length < need && Date.now() - started < 20000){
+    status.textContent = '📸 กำลังถ่าย ' + samples.length + '/' + need + ' — หันหน้าซ้าย-ขวาช้า ๆ';
+    const r = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks().withFaceDescriptor();
+    if(r && r.detection.box.width / video.videoWidth >= MIN_FACE_RATIO){
+      samples.push(Array.from(r.descriptor).map(v=>Math.round(v*10000)/10000));
+      if(!photo) photo = snapshot();
+      await new Promise(res=>setTimeout(res, 600));
+    }
+  }
+  if(samples.length < 3){
+    status.textContent = '❌ เห็นหน้าไม่ชัดพอ ลองยืนใกล้กล้องและให้แสงสว่างพอ';
+    btn.disabled = false; return;
+  }
+  status.textContent = 'กำลังบันทึก...';
+  try{
+    const r = await api({ action:'register', pin:adminPin, name, branch:$('regBranch').value.trim()||BRANCH,
+      start:$('regStart').value||'08:30', end:$('regEnd').value||'17:30', descriptors:samples, photo });
+    if(r.ok){
+      status.textContent = '✅ บันทึกหน้า "' + name + '" แล้ว (' + r.samples + ' รูป) — ลองสแกนทดสอบได้เลย';
+      $('regName').value = '';
+      refreshEmployees();
+    }else status.textContent = '❌ ' + (r.error || 'บันทึกไม่สำเร็จ');
+  }catch(e){ status.textContent = '❌ ติดต่อระบบไม่ได้: ' + e.message; }
+  btn.disabled = false;
+};
+
+/* (ในหน้าเจ้าของร้าน ต้องการให้เห็นกล้องตอนถ่าย) */
+const adminObserver = new MutationObserver(()=>{
+  const open = !$('admin').hidden && !$('adminBody').hidden;
+  if(open){ stage.style.position='fixed'; stage.style.top='12px'; stage.style.right='12px';
+    stage.style.width='120px'; stage.style.zIndex='20'; stage.style.margin='0'; }
+  else{ stage.removeAttribute('style'); }
+});
+adminObserver.observe($('admin'), {attributes:true});
+adminObserver.observe($('adminBody'), {attributes:true});
+
+loadModels().catch(e=>{ $('startNote').textContent = '❌ โหลดระบบไม่สำเร็จ: ' + (e.message||e); });
+</script>
+</body>
+</html>
