@@ -56,6 +56,13 @@
   .emp:last-child{border-bottom:0}
   .emp small{color:var(--muted)}
   #pinBox input{font-size:32px;text-align:center;letter-spacing:10px}
+  #sleep{background:#000;z-index:12;cursor:pointer}
+  #sleep .sclock{font-size:56px;font-weight:700;color:#3a3f4a;font-variant-numeric:tabular-nums}
+  #sleep .sbranch{font-size:18px;color:#2c313b;margin-bottom:28px}
+  #sleep .shint{font-size:24px;color:#4b5260}
+  #wakeBtn{font:inherit;font-size:30px;font-weight:800;border:0;border-radius:22px;padding:28px 40px;
+    background:var(--accent);color:#fff;margin-top:10px}
+  #adminBtn{z-index:15}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -80,6 +87,17 @@
   <h1 style="margin:10px 0 6px">ระบบลงเวลาแม่บ้าน</h1>
   <p id="startNote" style="color:var(--muted);font-size:18px">กำลังโหลดระบบจดจำใบหน้า...</p>
   <button id="startBtn" disabled>แตะเพื่อเริ่มใช้งาน</button>
+</div>
+
+<!-- จอพัก: กล้องปิด ไม่สแกนใคร จนกว่าจะแตะแล้วกดปุ่ม -->
+<div id="sleep" class="overlay" hidden>
+  <div class="sbranch" id="sBranch"></div>
+  <div class="sclock" id="sClock">--:--</div>
+  <div id="sTap" class="shint" style="margin-top:28px">👆 แตะหน้าจอเพื่อลงเวลา</div>
+  <div id="sWake" hidden>
+    <button id="wakeBtn">📷 สแกนหน้าลงเวลา</button>
+    <div class="shint" style="font-size:18px;margin-top:14px">กดแล้วมองกล้อง หลับตาแป๊บนึง</div>
+  </div>
 </div>
 
 <!-- ผลการสแกน -->
@@ -148,6 +166,8 @@ const BLINK_TIMEOUT_MS = 8000;
 const DEBUG = new URLSearchParams(location.search).has('debug');   // ต้องกระพริบตาภายในกี่ ms
 const MIN_FACE_RATIO   = 0.22;   // หน้าต้องใหญ่อย่างน้อยกี่ % ของภาพ (ยืนใกล้พอ)
 const RESULT_SHOW_MS   = 3500;
+const SCAN_WINDOW_MS   = 30000;  // กดสแกนแล้ว ถ้าไม่สแกนภายในกี่ ms กลับไปจอพัก
+const WAKE_BTN_MS      = 10000;  // แตะจอแล้ว ถ้าไม่กดปุ่มภายในกี่ ms กลับไปจอพัก
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('branch')) BRANCH = qs.get('branch');
@@ -163,9 +183,11 @@ function tick(){
   const d = new Date();
   $('clock').textContent = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
   $('date').textContent = d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('sClock').textContent = d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
 }
 setInterval(tick, 1000); tick();
 $('branch').textContent = '📍 ' + BRANCH;
+$('sBranch').textContent = '📍 ' + BRANCH;
 $('regBranch').value = BRANCH;
 
 /* ---------- เสียง ---------- */
@@ -211,6 +233,43 @@ async function startCamera(){
   video.srcObject = stream;
   await video.play();
 }
+function stopCamera(){
+  const s = video.srcObject;
+  if(s) s.getTracks().forEach(t=>t.stop());
+  video.srcObject = null;
+}
+
+/* ---------- จอพัก (กล้องปิด) ---------- */
+let sleepTimer = null, scanTimer = null;
+function goSleep(){
+  clearTimeout(sleepTimer); clearTimeout(scanTimer);
+  stopCamera();
+  state = 'sleep'; blink = null;
+  $('result').hidden = true;
+  $('sWake').hidden = true; $('sTap').hidden = false;
+  $('sleep').hidden = false;
+}
+$('sleep').onclick = (ev)=>{
+  if(ev.target.closest('#wakeBtn')) return;
+  $('sTap').hidden = true; $('sWake').hidden = false;
+  clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(goSleep, WAKE_BTN_MS);
+};
+$('wakeBtn').onclick = async ()=>{
+  clearTimeout(sleepTimer);
+  $('wakeBtn').disabled = true;
+  try{
+    await startCamera();
+  }catch(e){
+    $('sWake').hidden = true; $('sTap').hidden = false;
+    $('sTap').textContent = '❌ เปิดกล้องไม่ได้ แตะเพื่อลองใหม่';
+    return;
+  }finally{ $('wakeBtn').disabled = false; }
+  $('sTap').textContent = '👆 แตะหน้าจอเพื่อลงเวลา';
+  $('sleep').hidden = true;
+  setIdle();
+  scanTimer = setTimeout(()=>{ if(state==='idle' || state==='blink') goSleep(); }, SCAN_WINDOW_MS);
+};
 
 $('startBtn').onclick = async ()=>{
   try{
@@ -233,7 +292,7 @@ $('startBtn').onclick = async ()=>{
     await faceapi.computeFaceDescriptor(c);
   }catch(e){ console.warn('warmup', e); }
   $('start').hidden = true;
-  setIdle();
+  goSleep();
   loop();
   flushQueue();
   setInterval(flushQueue, 30000);
@@ -259,7 +318,7 @@ async function loop(){
       handleFrame(det);
     }
   }catch(e){ console.error(e); }
-  setTimeout(loop, 60);
+  setTimeout(loop, (state==='idle' || state==='blink') ? 60 : 300);
 }
 
 function handleFrame(det){
@@ -376,7 +435,7 @@ function showResult(ok, name, type, detail){
   $('rDetail').textContent = detail;
   $('result').hidden = false;
   beep(ok);
-  setTimeout(()=>{ $('result').hidden = true; if(state==='result') setIdle(); }, RESULT_SHOW_MS);
+  setTimeout(()=>{ $('result').hidden = true; if(state==='result') goSleep(); }, RESULT_SHOW_MS);
 }
 
 /* ---------- ติดต่อ Google Sheet ---------- */
@@ -416,12 +475,14 @@ let adminTaps = 0;
 $('adminBtn').onclick = ()=>{
   if(state==='checking') return;
   state = 'admin';
+  clearTimeout(sleepTimer); clearTimeout(scanTimer);
+  $('sleep').hidden = true;
   $('admin').hidden = false; $('pinBox').hidden = false; $('adminBody').hidden = true;
   $('pinInput').value = ''; setTimeout(()=>$('pinInput').focus(), 100);
 };
 $('pinCancel').onclick = closeAdmin;
 $('adminClose').onclick = closeAdmin;
-function closeAdmin(){ adminPin=''; $('admin').hidden = true; setIdle(); }
+function closeAdmin(){ adminPin=''; $('admin').hidden = true; goSleep(); }
 
 $('pinOk').onclick = async ()=>{
   const pin = $('pinInput').value.trim();
@@ -431,6 +492,7 @@ $('pinOk').onclick = async ()=>{
     const r = await api({action:'employees', pin});
     if(!r.ok){ alert(r.error || 'PIN ไม่ถูกต้อง'); return; }
     adminPin = pin;
+    try{ if(!video.srcObject) await startCamera(); }catch(e){ alert('เปิดกล้องไม่ได้: ' + e.message); }
     $('pinBox').hidden = true; $('adminBody').hidden = false;
     renderEmployees(r.employees);
   }catch(e){ alert('ติดต่อระบบไม่ได้: ' + e.message); }
