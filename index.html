@@ -144,7 +144,8 @@ let BRANCH      = '__BRANCH__';
 /* ============================================ */
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
-const BLINK_TIMEOUT_MS = 8000;   // ต้องกระพริบตาภายในกี่ ms
+const BLINK_TIMEOUT_MS = 8000;
+const DEBUG = new URLSearchParams(location.search).has('debug');   // ต้องกระพริบตาภายในกี่ ms
 const MIN_FACE_RATIO   = 0.22;   // หน้าต้องใหญ่อย่างน้อยกี่ % ของภาพ (ยืนใกล้พอ)
 const RESULT_SHOW_MS   = 3500;
 
@@ -239,7 +240,7 @@ function setIdle(){
   state = 'idle'; blink = null;
   stage.className = 'ready';
   $('msg').textContent = 'ยืนหน้ากล้องเพื่อลงเวลา';
-  $('sub').textContent = 'มองกล้อง แล้วกระพริบตา 1 ครั้ง';
+  $('sub').textContent = 'มองกล้อง แล้วหลับตาแป๊บนึง (ครึ่งวินาที)';
 }
 
 async function loop(){
@@ -274,24 +275,27 @@ function handleFrame(det){
     state = 'blink';
     blink = { start: now, base: ear, closed: false, frames: 0 };
     stage.className = 'blink';
-    $('msg').textContent = '👁️ กระพริบตา 1 ครั้ง';
+    $('msg').textContent = '👁️ หลับตาแป๊บนึง แล้วลืมตา';
     $('sub').textContent = '';
     return;
   }
   if(state==='blink'){
     blink.frames++;
+    if(DEBUG) $('sub').textContent = 'EAR ' + ear.toFixed(3) + ' / ลืมตา ' + blink.base.toFixed(3) + ' / ต่ำสุด ' + (blink.min=Math.min(blink.min||9,ear)).toFixed(3);
     if(!blink.closed){
-      // ค่าเฉลี่ยตอนลืมตา
-      if(ear > blink.base*0.9) blink.base = blink.base*0.85 + ear*0.15;
-      if(blink.frames > 3 && ear < blink.base*0.70 && ear < 0.27) blink.closed = true;
-    }else if(ear > blink.base*0.85){
+      // ค่าตอนลืมตา: ตามค่าสูงสุด (ปรับให้ลดลงช้า ๆ)
+      if(ear > blink.base) blink.base = blink.base*0.5 + ear*0.5;
+      else blink.base = blink.base*0.98 + ear*0.02;
+      // ตาหรี่ลง >= 20% จากตอนลืมตา = หลับตา (กล้องมือถือจับเฟรมได้ช้า จึงตั้งไม่เข้มเกินไป)
+      if(blink.frames > 2 && ear < blink.base*0.80) blink.closed = true;
+    }else if(ear > blink.base*0.88){
       // ลืมตากลับมาแล้ว = กระพริบครบ
       doScan();
       return;
     }
     if(now - blink.start > BLINK_TIMEOUT_MS){
       $('msg').textContent = 'ยังไม่เห็นการกระพริบตา';
-      $('sub').textContent = 'ลองใหม่: มองกล้องตรง ๆ แล้วกระพริบตาช้า ๆ';
+      if(!DEBUG) $('sub').textContent = 'ลองใหม่: หลับตาสนิทครึ่งวินาที แล้วลืมตา';
       blink = { start: now, base: ear, closed: false, frames: 0 };
     }
   }
